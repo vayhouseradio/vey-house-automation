@@ -108,12 +108,13 @@ def prepare(slug,client,bucket):
   print(slug,round(float(before['input_i']),2),'->',after['input_i'],'LUFS; peak',after['input_tp'],'dBTP; seconds',round(seconds),flush=True)
 
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--all',action='store_true');args=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--all',action='store_true');parser.add_argument('--show',choices=list(SHOWS));args=parser.parse_args()
  import boto3
  client=boto3.client('s3',endpoint_url=os.environ['R2_ENDPOINT'],aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'],aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'],region_name='auto')
  errors=[];day=dt.datetime.now(dt.timezone.utc).weekday()
  for slug,config in SHOWS.items():
-  if not args.all and config[0]!=day:continue
+  if args.show and slug!=args.show:continue
+  if not args.show and not args.all and config[0]!=day:continue
   try:prepare(slug,client,'vey-house-audio')
   except Exception as e:errors.append(slug);print(slug,'FAILED',str(e),flush=True)
  if errors:raise SystemExit('Not published: '+', '.join(errors))
