@@ -1,0 +1,33 @@
+name: Harmonize DJ audio
+on:
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Prepare all programmes for initial setup
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 18,19,20,21 * * *'
+    - cron: '47 20,21 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: prepare-dj-levels
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: python -m pip install 'boto3>=1.35,<2'
+      - name: Prepare and validate audio before publication
+        run: python prepare_levels.py ${{ inputs.all && '--all' || '' }}
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
