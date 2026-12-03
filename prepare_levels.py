@@ -84,7 +84,13 @@ def prepare(slug,client,bucket):
     print(slug,'already prepared',flush=True);return
   # Alternate by source publication week, retaining the preceding episode.
   slot=(episode['publishedAt']//(7*86400000))%2
-  key='mix/'+hashlib.sha256(('station-lufs-v1:'+slug+':'+str(slot)).encode()).hexdigest()[:24]+'.mp3'
+  slot_key=lambda n:'mix/'+hashlib.sha256(('station-lufs-v1:'+slug+':'+str(n)).encode()).hexdigest()[:24]+'.mp3'
+  try: broadcast=json.loads(client.get_object(Bucket=bucket,Key='broadcast-latest/'+slug+'.json')['Body'].read())
+  except client.exceptions.NoSuchKey: broadcast=None
+  if broadcast and broadcast.get('endedAt',0)>now and broadcast.get('url') in [BASE+slot_key(0),BASE+slot_key(1)]:
+   print(slug,'currently on air; keeping both replay slots intact',flush=True);return
+  key=slot_key(slot)
+  if broadcast and broadcast.get('url')==BASE+key:key=slot_key(1-slot)
   used=sum(x['Size'] for p in client.get_paginator('list_objects_v2').paginate(Bucket=bucket) for x in p.get('Contents',[]))
   if used+270_000_000>9_000_000_000:raise ValueError('Storage safety limit: keeping original source')
   original=root/'source.mp3';target=root/'normalized.mp3';download(episode['sourceUrl'],original,500_000_000)
